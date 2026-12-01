@@ -70,7 +70,7 @@ public sealed partial class CCVars
     ///     This only affects the first time a character is made for an account, nothing else.
     /// </summary>
     public static readonly CVarDef<string> ICNewAccountSpeciesBlacklist =
-        CVarDef.Create("ic.blacklist_species_new_account", "Diona,Vulpkanin,Vox,SlimePerson,Skeleton,Plasmaman,Shadowkin,Gingerbread", CVar.SERVER); // Tinystation edit - exotic round-start species of the fork
+        CVarDef.Create("ic.blacklist_species_new_account", "", CVar.SERVER); // Tinystation edit - new accounts get the same species as everyone
 
     /// <summary>
     ///     Control displaying SSD indicators near players
