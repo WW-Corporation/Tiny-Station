@@ -18,7 +18,7 @@
   - type: Item
     size: Normal
   - type: StaticPrice
-    price: 250000
+    price: 20000
 
 # ----------------------------------------------------------------------------
 # Сердце левиафана — содержит Omnizine 100u.
@@ -51,7 +51,7 @@
   - type: Extractable
     grindableSolutionName: food
   - type: StaticPrice
-    price: 800000
+    price: 60000
 
 # ----------------------------------------------------------------------------
 # Желудок левиафана — содержит PolytrinicAcid 100u. Осторожно.
@@ -84,7 +84,7 @@
   - type: Extractable
     grindableSolutionName: food
   - type: StaticPrice
-    price: 800000
+    price: 60000
 
 # ----------------------------------------------------------------------------
 # Мозг левиафана — содержит Cognizine 100u.
@@ -117,4 +117,4 @@
   - type: Extractable
     grindableSolutionName: food
   - type: StaticPrice
-    price: 1200000
+    price: 100000

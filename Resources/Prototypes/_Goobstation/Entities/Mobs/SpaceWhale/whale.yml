@@ -156,10 +156,10 @@
   - type: WhaleConsumer
     searchRadius: 4.0
     scanInterval: 1.0
-  # Sum of organ StaticPrice on gib = 3.8M (4×rib 250k + heart 800k + stomach 800k + brain 1.2M).
+  # Sum of organ StaticPrice on gib = 300k (4×rib 20k + heart 60k + stomach 60k + brain 100k).
   # Set whale price strictly above so MaterialArbitrageTest.NoMaterialArbitrage passes.
   - type: StaticPrice
-    price: 4000000
+    price: 350000
 
 - type: entity
   id: SpaceLeviathan

@@ -53,7 +53,7 @@ public sealed partial class CCVars
         CVarDef.Create("whale.awaken_nuke_force", 200f, CVar.SERVER);
 
     public static readonly CVarDef<float> WhaleAuraRadius =
-        CVarDef.Create("whale.aura_radius", 8f, CVar.SERVER);
+        CVarDef.Create("whale.aura_radius", 12f, CVar.SERVER);
 
     public static readonly CVarDef<float> WhaleLightRestoreSeconds =
         CVarDef.Create("whale.light_restore", 60f, CVar.SERVER);
