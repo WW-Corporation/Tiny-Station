@@ -1,0 +1,145 @@
+# Space leviathan: a scripted boss. It is deliberately not built on the common mob bases: no player input,
+# no bloodstream, no status effects, no collision with structures.
+
+- type: entity
+  abstract: true
+  save: false
+  id: BaseSpaceLeviathanPart
+  components:
+  - type: Sprite
+    sprite: _Goobstation/Mobs/SpaceWhale/leviathan.rsi
+    drawdepth: Mobs
+    noRot: false
+  - type: Physics
+    bodyType: Kinematic
+  - type: Clickable
+  - type: InteractionOutline
+  - type: Appearance
+  - type: LagCompensation
+  - type: Damageable
+    damageModifierSet: SpaceLeviathanArmor
+  - type: Injurable
+    damageContainer: Biological
+  - type: ExplosionResistance
+    damageCoefficient: 0.5
+    worn: false
+  # A shuttle neither carries it off into FTL nor erases it by arriving on top of it.
+  - type: NoFTL
+  - type: FTLSmashImmune
+
+- type: entity
+  parent: BaseSpaceLeviathanPart
+  id: MobSpaceLeviathan
+  name: space leviathan
+  description: When the space becomes too quiet, there is no hope, there is no escape, but there is this.
+  components:
+  - type: Leviathan
+  - type: LeviathanLocomotion
+  - type: LeviathanBody
+    segmentPrototype: MobSpaceLeviathanSegment
+  - type: LeviathanSenses
+  - type: LeviathanBrain
+  - type: LeviathanMaw
+    damage:
+      types:
+        Structural: 60
+        Blunt: 10
+  - type: LeviathanAttacks
+    # One bite puts an unarmored humanoid (critical at 100) straight down.
+    biteDamage:
+      types:
+        Blunt: 70
+        Slash: 60
+    lungeDamage:
+      types:
+        Blunt: 80
+    contactDamage:
+      types:
+        Blunt: 15
+    whipDamage:
+      types:
+        Blunt: 50
+  # Lights go out around it; shared with the old whale until that one is removed.
+  - type: WhaleAura
+  - type: Sprite
+    layers:
+    - state: head
+    - state: overlay
+      shader: unshaded
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeCircle
+          radius: 1.6
+        density: 200
+        layer:
+        - FlyingMobLayer
+  - type: MobState
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      5000: Dead
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 5000
+      behaviors:
+      - !type:GibBehavior
+        recursive: false
+      - !type:SpawnEntitiesBehavior
+        spawn:
+          LeviathanRib:
+            min: 4
+            max: 4
+          LeviathanHeart:
+            min: 1
+            max: 1
+          LeviathanStomach:
+            min: 1
+            max: 1
+          LeviathanBrain:
+            min: 1
+            max: 1
+  - type: NpcFactionMember
+    factions:
+    - Dragon
+  - type: WarpPoint
+    follow: true
+    location: ent-MobSpaceLeviathan
+  # The trophies dropped on death are worth 300k in total; the body has to cost more for MaterialArbitrageTest.
+  - type: StaticPrice
+    price: 350000
+
+- type: entity
+  parent: BaseSpaceLeviathanPart
+  id: MobSpaceLeviathanSegment
+  name: space leviathan segment
+  description: A massive part of the leviathan's body.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: LeviathanSegment
+  - type: Sprite
+    layers:
+    - state: segment
+      map: [ "enum.LeviathanVisualLayers.Base" ]
+  # Tail segments glow red while a tail whip is being announced.
+  - type: GenericVisualizer
+    visuals:
+      enum.LeviathanVisuals.Warning:
+        enum.LeviathanVisualLayers.Base:
+          True: { color: "#ff5a5a" }
+          False: { color: "#ffffff" }
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeCircle
+          radius: 1.0
+        density: 50
+        layer:
+        - FlyingMobLayer
+  - type: Tag
+    tags:
+    - HideContextMenu

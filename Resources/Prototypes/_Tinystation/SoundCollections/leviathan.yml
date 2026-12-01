@@ -1,0 +1,8 @@
+- type: soundCollection
+  id: LeviathanRoar
+  files:
+  - /Audio/_Goobstation/Ambience/SpaceWhale/whale-roar-1.ogg
+  - /Audio/_Goobstation/Ambience/SpaceWhale/whale-roar-2.ogg
+  - /Audio/_Goobstation/Ambience/SpaceWhale/whale-roar-3.ogg
+  - /Audio/_Goobstation/Ambience/SpaceWhale/whale-roar-4.ogg
+  - /Audio/_Goobstation/Ambience/SpaceWhale/whale-roar-5.ogg

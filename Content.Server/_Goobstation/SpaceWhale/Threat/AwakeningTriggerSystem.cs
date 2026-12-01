@@ -19,6 +19,8 @@ public sealed partial class AwakeningTriggerSystem : EntitySystem
     [Dependency] private TagSystem _tag = default!;
     [Dependency] private WhaleThreatSystem _threat = default!;
     [Dependency] private NoiseSourceSystem _noise = default!;
+    [Dependency] private Content.Server._Tinystation.Leviathan.Systems.LeviathanSensesSystem _leviathanSenses = default!;
+    [Dependency] private Content.Server._Tinystation.Leviathan.Systems.LeviathanDirectorSystem _leviathanDirector = default!;
 
     private static readonly ProtoId<TagPrototype> HeavyShipWeaponTag = "HeavyShipWeapon";
 
@@ -36,7 +38,8 @@ public sealed partial class AwakeningTriggerSystem : EntitySystem
     {
         base.Update(frameTime);
 
-        if (!_cfg.GetCVar(CCVars.WhaleEnabled) || _timing.CurTime < _nextDistanceCheck)
+        // Tinystation: the old triggers only run when the old whale is switched back on.
+        if (!_cfg.GetCVar(CCVars.WhaleEnabled) || !_cfg.GetCVar(CCVars.WhaleLegacy) || _timing.CurTime < _nextDistanceCheck)
             return;
 
         _nextDistanceCheck = _timing.CurTime + TimeSpan.FromSeconds(30);
@@ -45,7 +48,7 @@ public sealed partial class AwakeningTriggerSystem : EntitySystem
 
     private void OnExplosion(SpaceWhaleExplosionEvent ev)
     {
-        if (!_cfg.GetCVar(CCVars.WhaleEnabled))
+        if (!_cfg.GetCVar(CCVars.WhaleEnabled) || !_cfg.GetCVar(CCVars.WhaleLegacy))
             return;
 
         if (ev.TotalIntensity <= _cfg.GetCVar(CCVars.WhaleAwakenNukeForce) || HasGridAt(ev.Epicenter))
@@ -60,6 +63,17 @@ public sealed partial class AwakeningTriggerSystem : EntitySystem
             return;
 
         var isHeavyShipWeapon = _tag.HasTag(gun.Owner, HeavyShipWeaponTag);
+
+        // Tinystation: this system owns the only allowed subscription to the gun shot event, so until the old
+        // whale is removed the shot is passed on to the new leviathan from here.
+        if (!_cfg.GetCVar(CCVars.WhaleLegacy))
+        {
+            var inSpace = Transform(gun.Owner).GridUid == null;
+            _leviathanSenses.ReportGunshot(gun.Owner, isHeavyShipWeapon, HasComp<BatteryAmmoProviderComponent>(gun.Owner));
+            _leviathanDirector.ReportGunshot(gun.Owner, isHeavyShipWeapon, inSpace);
+            return;
+        }
+
         if (!isHeavyShipWeapon && Transform(gun.Owner).GridUid != null)
             return;
 

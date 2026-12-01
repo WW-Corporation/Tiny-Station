@@ -14,3 +14,23 @@
     Holy: 0.0
   flatReductions:
     Blunt: 5
+
+# Leviathan hide: small arms barely scratch it, every hit loses a flat amount first and half of the rest after.
+- type: damageModifierSet
+  id: SpaceLeviathanArmor
+  coefficients:
+    Blunt: 0.5
+    Slash: 0.5
+    Piercing: 0.5
+    Heat: 0.5
+    Shock: 0.5
+    Radiation: 0.5
+    Cold: 0.0
+    Asphyxiation: 0.0
+    Bloodloss: 0.0
+  flatReductions:
+    Blunt: 12
+    Slash: 12
+    Piercing: 12
+    Heat: 12
+    Shock: 12

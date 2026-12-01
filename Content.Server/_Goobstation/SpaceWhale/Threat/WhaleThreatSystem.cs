@@ -69,6 +69,17 @@ public sealed partial class WhaleThreatSystem : EntitySystem
 
         _nextTick = _timing.CurTime + TimeSpan.FromSeconds(1);
 
+        // Tinystation added start - the old threat scale only runs while the old whale is switched on. Switched
+        // off in mid-round it is put back to rest, or it would go on growing and spawn the old whale anyway.
+        if (!_cfg.GetCVar(CCVars.WhaleLegacy))
+        {
+            if (_state.IsAwakened)
+                ResetAll("old whale switched off");
+
+            return;
+        }
+        // Tinystation added end
+
         if (_timing.CurTime >= _nextNoisePurge)
         {
             PurgeOldNoise();
@@ -104,7 +115,8 @@ public sealed partial class WhaleThreatSystem : EntitySystem
 
     public void Awaken(string reason)
     {
-        if (!_cfg.GetCVar(CCVars.WhaleEnabled) || _state.IsAwakened)
+        // Tinystation edit - nothing wakes the old whale unless it is switched on.
+        if (!_cfg.GetCVar(CCVars.WhaleEnabled) || !_cfg.GetCVar(CCVars.WhaleLegacy) || _state.IsAwakened)
             return;
 
         _state.IsAwakened = true;
