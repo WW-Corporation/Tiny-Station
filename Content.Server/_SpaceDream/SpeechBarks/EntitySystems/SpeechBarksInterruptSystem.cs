@@ -11,6 +11,7 @@ namespace Content.Server._SpaceDream.SpeechBarks.EntitySystems;
 public sealed partial class SpeechBarksInterruptSystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _cfg = default!;
+    [Dependency] private SpeechBarksSystem _barks = default!;
 
     private float _damageInterruptThreshold;
 
@@ -42,6 +43,8 @@ public sealed partial class SpeechBarksInterruptSystem : EntitySystem
 
     private void RaiseInterrupt(EntityUid source, SpeechBarkInterruptKind kind)
     {
-        RaiseNetworkEvent(new InterruptSpeechBarksEvent(GetNetEntity(source), kind), Filter.Pvs(source, entityManager: EntityManager));
+        RaiseNetworkEvent(
+            new InterruptSpeechBarksEvent(GetNetEntity(source), kind),
+            _barks.GetAudience(source, SpeechBarksSystem.SpeechRange));
     }
 }

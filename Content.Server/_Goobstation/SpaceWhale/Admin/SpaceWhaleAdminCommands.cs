@@ -146,7 +146,8 @@ public abstract partial class SpaceWhaleCommandBase : IConsoleCommand
                 !EntManager.TryGetComponent<TransformComponent>(attached, out var attachedXform))
                 return false;
 
-            coords = attachedXform.Coordinates;
+            // Grid/map coordinates, not relative to whatever the admin is following.
+            coords = EntManager.System<SharedTransformSystem>().GetMoverCoordinates(attached, attachedXform);
             return true;
         }
 
@@ -533,8 +534,10 @@ public sealed partial class WhaleBringCommand : SpaceWhaleCommandBase
             return;
         }
 
+        // A ghost that follows the whale is parented to it, so its local coordinates point at the whale itself;
+        // moving the whale there would parent it to itself and delete it. Use grid/map coordinates instead.
         var transform = EntManager.System<SharedTransformSystem>();
-        transform.SetCoordinates(whale, entXform.Coordinates);
+        transform.SetCoordinates(whale, transform.GetMoverCoordinates(ent, entXform));
         transform.AttachToGridOrMap(whale);
 
         ClearBrainNavigation(whale);

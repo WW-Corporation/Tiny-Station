@@ -50,11 +50,30 @@ public sealed partial class KnightRighteousFuryComponent : Component
     [DataField]
     public float BerserkSpeedMultiplier = 1.8f;
 
+    /// <summary>
+    ///     Share of damage (of 200) at which Fury ignites by itself.
+    ///     Must be lower than <see cref="BerserkThreshold"/>.
+    /// </summary>
     [DataField]
-    public float AutoTriggerThreshold = 0.5f;
+    public float AutoTriggerThreshold = 0.25f;
 
+    /// <summary>
+    ///     Share of damage (of 200) at which Berserk is used instead of Fury, both automatically and by the action.
+    /// </summary>
     [DataField]
-    public float BerserkThreshold = 0.25f;
+    public float BerserkThreshold = 0.5f;
+
+    /// <summary>
+    ///     Seconds after Fury or Berserk ends before it can ignite by itself again.
+    /// </summary>
+    [DataField]
+    public float AutoTriggerCooldown = 15f;
+
+    /// <summary>
+    ///     Earliest time Fury or Berserk may ignite by itself again.
+    /// </summary>
+    [ViewVariables]
+    public TimeSpan NextAutoTrigger;
 
     [DataField]
     public EntProtoId<InstantActionComponent> FuryAction = "ActionKnightRighteousFury";

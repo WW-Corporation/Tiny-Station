@@ -3,5 +3,9 @@
   name: trait-smoker-name
   description: trait-smoker-desc
   category: Quirks
+  # Nicotine and cytisine only work through the bloodstream; without it the withdrawal can't be relieved.
+  whitelist:
+    components:
+    - Bloodstream
   components:
   - type: NicotineAddiction

@@ -33,6 +33,9 @@
     location: ent-SpaceLeviathan
   - type: InputMover
   - type: MobMover
+  # WhaleBrain drives the whale; the HTN idle task inherited from SimpleSpaceMobBase must not steer it.
+  - type: HTN
+    enabled: false
   - type: CombatMode
   - type: NpcFactionMember
     factions:

@@ -62,6 +62,10 @@ public sealed partial class EyeDamageOnFlashingSystem : EntitySystem
 
     private void OnAfterFlashed(Entity<EyeDamageOnFlashingComponent> ent, ref AfterFlashedEvent args)
     {
+        // The event is also raised on the user and the flash itself; only the flashed target gets blurred.
+        if (args.Target != ent.Owner)
+            return;
+
         if (!_random.Prob(Math.Clamp(ent.Comp.BlurChance, 0f, 1f)))
             return;
 

@@ -22,6 +22,16 @@ public sealed partial class SpeechBarksSystem : EntitySystem
     [Dependency] private MobThresholdSystem _mobThreshold = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
+
+    /// <summary>Audible range of a spoken bark, in tiles.</summary>
+    public const float SpeechRange = 15f;
+
+    /// <summary>Audible range of a whispered bark, in tiles.</summary>
+    public const float WhisperRange = 6f;
+
+    /// <summary>Extra tiles so listeners walking into range don't miss the start of a phrase.</summary>
+    private const float AudienceMargin = 2f;
 
     private readonly Dictionary<EntityUid, TimeSpan> _nextAllowedBark = new();
     private bool _enabled;
@@ -70,14 +80,27 @@ public sealed partial class SpeechBarksSystem : EntitySystem
         _nextAllowedBark[args.Source] = _timing.CurTime + _minInterval;
 
         var isWhisper = args.ObfuscatedMessage != null;
+        var range = isWhisper ? WhisperRange : SpeechRange;
         var ev = new PlaySpeechBarksEvent(
             GetNetEntity(args.Source),
             bark.Sound,
             segments,
             isWhisper,
-            isWhisper ? 6f : 15f);
+            range);
 
-        RaiseNetworkEvent(ev, Filter.Pvs(args.Source, entityManager: EntityManager));
+        RaiseNetworkEvent(ev, GetAudience(args.Source, range));
+    }
+
+    /// <summary>
+    /// Players who can hear a bark of <paramref name="source"/> at <paramref name="range"/>.
+    /// <c>Filter.Pvs</c> would reach everyone in twice the PVS range (~50 tiles) while barks are heard at 15 at most.
+    /// </summary>
+    public Filter GetAudience(EntityUid source, float range)
+    {
+        return Filter.Empty().AddInRange(
+            _transform.GetMapCoordinates(source),
+            range + AudienceMargin,
+            entMan: EntityManager);
     }
 
     private void OnSpeechBarksShutdown(Entity<SpeechBarksComponent> ent, ref ComponentShutdown args)

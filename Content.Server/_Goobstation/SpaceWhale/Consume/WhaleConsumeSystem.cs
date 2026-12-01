@@ -28,6 +28,24 @@ public sealed partial class WhaleConsumeSystem : EntitySystem
     [Dependency] private WhaleThreatSystem _threat = default!;
     [Dependency] private WhaleBrainSystem _brain = default!;
 
+    public override void Initialize()
+    {
+        base.Initialize();
+        SubscribeLocalEvent<WhaleEatenCorpseComponent, EntGotRemovedFromContainerMessage>(OnEatenRemoved);
+    }
+
+    /// <summary>
+    /// Whatever leaves the stomach (whale death, gib, admin) is no longer digested:
+    /// a rescued body may be revived, so it must not be deleted by the stomach cleanup.
+    /// </summary>
+    private void OnEatenRemoved(Entity<WhaleEatenCorpseComponent> ent, ref EntGotRemovedFromContainerMessage args)
+    {
+        if (args.Container.Owner != ent.Comp.EatenBy || TerminatingOrDeleted(ent))
+            return;
+
+        RemComp<WhaleEatenCorpseComponent>(ent);
+    }
+
     public override void Update(float frameTime)
     {
         base.Update(frameTime);
@@ -72,7 +90,7 @@ public sealed partial class WhaleConsumeSystem : EntitySystem
 
             _brain.RememberDeathScent(whale, Transform(target).Coordinates);
 
-            // Tag before inserting so it survives a later gib release.
+            // Tag before inserting; the tag is dropped again if the body leaves the stomach.
             var tag = EnsureComp<WhaleEatenCorpseComponent>(target);
             tag.EatenAt = _timing.CurTime;
             tag.EatenBy = whale;
@@ -134,14 +152,15 @@ public sealed partial class WhaleConsumeSystem : EntitySystem
 }
 
 /// <summary>
-/// Deletes eaten corpses N seconds after they were swallowed,
-/// no matter whether they're still in the stomach or got released on gib.
+/// Digests eaten bodies N seconds after they were swallowed, if they are still in the stomach.
+/// Bodies released from the stomach lose the tag in <see cref="WhaleConsumeSystem"/> and are kept.
 /// </summary>
 public sealed partial class WhaleStomachCleanupSystem : EntitySystem
 {
     [Dependency] private IConfigurationManager _cfg = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private DamageableSystem _damageable = default!;
+    [Dependency] private SharedContainerSystem _container = default!;
 
     private TimeSpan _nextTick;
 
@@ -164,6 +183,14 @@ public sealed partial class WhaleStomachCleanupSystem : EntitySystem
 
             if (now - eaten.EatenAt < maxAge)
                 continue;
+
+            // Safety net: never delete a body that is not inside its whale anymore.
+            if (!_container.TryGetContainingContainer(uid, out var container) ||
+                container.Owner != eaten.EatenBy)
+            {
+                RemCompDeferred<WhaleEatenCorpseComponent>(uid);
+                continue;
+            }
 
             if (eaten.EatenBy is { } whale && !TerminatingOrDeleted(whale))
             {

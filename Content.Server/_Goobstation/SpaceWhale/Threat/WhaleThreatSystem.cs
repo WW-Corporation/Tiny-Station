@@ -5,6 +5,7 @@ using Content.Server.Station.Components;
 using Content.Shared.Station.Components;
 using Content.Server._Goobstation.SpaceWhale.SpawnLogic;
 using Content.Shared.CCVar;
+using Content.Shared.GameTicking;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Robust.Shared.Audio;
@@ -46,6 +47,17 @@ public sealed partial class WhaleThreatSystem : EntitySystem
     {
         base.Initialize();
         _nextTick = _timing.CurTime + TimeSpan.FromSeconds(1);
+
+        SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestartCleanup);
+    }
+
+    /// <summary>
+    /// The threat state lives in the system and survives between rounds, so a round that ended
+    /// "awakened" without a whale would start the next one already awakened.
+    /// </summary>
+    private void OnRoundRestartCleanup(RoundRestartCleanupEvent ev)
+    {
+        ResetAll("round restart");
     }
 
     public override void Update(float frameTime)

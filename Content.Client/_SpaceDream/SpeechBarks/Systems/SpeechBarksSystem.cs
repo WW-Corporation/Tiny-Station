@@ -31,6 +31,7 @@ public sealed partial class SpeechBarksSystem : EntitySystem
     private static readonly float[] TiredPitchSteps = [0f, -1f, -2f, -3f, -5f];
     private static readonly float[] UnstablePitchSteps = [0f, 1f, -1f, 3f, -3f, 5f, -5f];
     private static readonly TimeSpan FinishedBarkLifetime = TimeSpan.FromSeconds(0.8);
+    private static readonly TimeSpan StreamEndMargin = TimeSpan.FromSeconds(0.05);
 
     private readonly List<ActiveBark> _activeBarks = new();
     private bool _enabled;
@@ -261,7 +262,8 @@ public sealed partial class SpeechBarksSystem : EntitySystem
 
         if (stream != null)
         {
-            bark.Streams.Add(stream.Value.Entity);
+            var length = _audio.GetAudioLength(resolved) / audioParams.Pitch;
+            bark.Streams.Add(new BarkStream(stream.Value.Entity, _timing.CurTime + length + StreamEndMargin));
             EnforceStreamLimit();
         }
     }
@@ -317,18 +319,30 @@ public sealed partial class SpeechBarksSystem : EntitySystem
     {
         var bark = _activeBarks[index];
         foreach (var stream in bark.Streams)
-            _audio.Stop(stream);
+            _audio.Stop(stream.Entity);
 
         _activeBarks.RemoveAt(index);
     }
 
     private void CleanupStoppedStreams(ActiveBark bark)
     {
+        var now = _timing.CurTime;
         for (var i = bark.Streams.Count - 1; i >= 0; i--)
         {
             var stream = bark.Streams[i];
-            if (TerminatingOrDeleted(stream) || !_audio.IsPlaying(stream))
+            if (TerminatingOrDeleted(stream.Entity) || !_audio.IsPlaying(stream.Entity))
+            {
                 bark.Streams.RemoveAt(i);
+                continue;
+            }
+
+            if (now < stream.EndTime)
+                continue;
+
+            // The engine keeps a finished sound alive for another second. Stop it right away so it
+            // neither counts towards the stream limit nor holds the engine's per-file concurrency slot.
+            _audio.Stop(stream.Entity);
+            bark.Streams.RemoveAt(i);
         }
     }
 
@@ -350,7 +364,7 @@ public sealed partial class SpeechBarksSystem : EntitySystem
             while (total > _maxActiveStreams && bark.Streams.Count > 0)
             {
                 var stream = bark.Streams[0];
-                _audio.Stop(stream);
+                _audio.Stop(stream.Entity);
                 bark.Streams.RemoveAt(0);
                 total--;
             }
@@ -370,6 +384,10 @@ public sealed partial class SpeechBarksSystem : EntitySystem
         public TimeSpan NextSound;
         public TimeSpan? FinishedAt;
         public int Played;
-        public List<EntityUid> Streams = new();
+        public List<BarkStream> Streams = new();
     }
+
+    /// <param name="Entity">Audio entity of one bark sound.</param>
+    /// <param name="EndTime">When the sound finishes, from its length and pitch.</param>
+    private readonly record struct BarkStream(EntityUid Entity, TimeSpan EndTime);
 }

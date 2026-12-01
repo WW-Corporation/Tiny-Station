@@ -1,6 +1,8 @@
 using System.Numerics;
 using Content.Server._Goobstation.SpaceWhale;
+using Content.Shared.Damage;
 using Content.Shared.Damage.Systems;
+using Content.Shared.FixedPoint;
 using Content.Shared.Movement.Components;
 using Robust.Shared.Map;
 using Robust.Shared.Physics.Components;
@@ -34,6 +36,17 @@ public sealed partial class TailedEntitySystem : EntitySystem
     [Dependency] private IGameTiming _timing = default!;
 
     private const float Epsilon = 1e-4f;
+
+    private readonly Dictionary<EntityUid, PendingSegmentDamage> _pendingSegmentDamage = new();
+    private readonly List<(EntityUid Whale, PendingSegmentDamage Damage)> _flushingSegmentDamage = new();
+
+    private sealed class PendingSegmentDamage
+    {
+        public readonly Dictionary<EntityUid, DamageSpecifier> PerSegment = new();
+        public EntityUid? Origin;
+        public FixedPoint2 OriginDamage;
+        public bool InterruptsDoAfters;
+    }
 
     public override void Initialize()
     {
@@ -81,6 +94,9 @@ public sealed partial class TailedEntitySystem : EntitySystem
     }
 
 #pragma warning disable CS0618
+    /// <summary>
+    /// Урон сегмента не идёт голове сразу, а копится до конца тика (см. <see cref="FlushSegmentDamage"/>).
+    /// </summary>
     private void OnSegmentDamageChanged(Entity<SpaceWhaleSegmentComponent> ent, ref DamageChangedEvent args)
     {
         if (!args.DamageIncreased || args.DamageDelta == null || args.DamageDelta.Empty)
@@ -89,19 +105,76 @@ public sealed partial class TailedEntitySystem : EntitySystem
         if (ent.Comp.Whale is not { } whale || Deleted(whale))
             return;
 
-        _damageable.TryChangeDamage(
-            whale,
-            args.DamageDelta,
-            interruptsDoAfters: args.InterruptsDoAfters,
-            origin: args.Origin,
-            ignoreGlobalModifiers: true);
+        var delta = DamageSpecifier.GetPositive(args.DamageDelta);
+        if (delta.Empty)
+            return;
+
+        if (!_pendingSegmentDamage.TryGetValue(whale, out var pending))
+        {
+            pending = new PendingSegmentDamage();
+            _pendingSegmentDamage[whale] = pending;
+        }
+
+        pending.PerSegment[ent.Owner] = pending.PerSegment.TryGetValue(ent.Owner, out var sum)
+            ? sum + delta
+            : delta;
+
+        var total = delta.GetTotal();
+        if (pending.Origin == null || total > pending.OriginDamage)
+        {
+            pending.Origin = args.Origin;
+            pending.OriginDamage = total;
+        }
+
+        pending.InterruptsDoAfters |= args.InterruptsDoAfters;
 
         _damageable.ClearAllDamage(ent.Owner);
     }
 #pragma warning restore CS0618
 
+    /// <summary>
+    /// Передаёт голове урон сегментов, накопленный за тик: внутри сегмента урон суммируется,
+    /// между сегментами берётся максимум по каждому типу. Так взрыв, накрывший полтела,
+    /// засчитывается один раз, а не по разу с каждого сегмента.
+    /// </summary>
+    private void FlushSegmentDamage()
+    {
+        _flushingSegmentDamage.Clear();
+        foreach (var (whale, pending) in _pendingSegmentDamage)
+            _flushingSegmentDamage.Add((whale, pending));
+        _pendingSegmentDamage.Clear();
+
+        foreach (var (whale, pending) in _flushingSegmentDamage)
+        {
+            if (TerminatingOrDeleted(whale))
+                continue;
+
+            var merged = new DamageSpecifier();
+            foreach (var damage in pending.PerSegment.Values)
+            {
+                foreach (var (type, value) in damage.DamageDict)
+                {
+                    if (!merged.DamageDict.TryGetValue(type, out var current) || value > current)
+                        merged.DamageDict[type] = value;
+                }
+            }
+
+            _damageable.TryChangeDamage(
+                whale,
+                merged,
+                interruptsDoAfters: pending.InterruptsDoAfters,
+                origin: pending.Origin,
+                ignoreGlobalModifiers: true);
+        }
+
+        _flushingSegmentDamage.Clear();
+    }
+
     public override void Update(float frameTime)
     {
+        if (_pendingSegmentDamage.Count > 0)
+            FlushSegmentDamage();
+
         var time = (float)_timing.CurTime.TotalSeconds;
         var query = EntityQueryEnumerator<TailedEntityComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var comp, out var xform))

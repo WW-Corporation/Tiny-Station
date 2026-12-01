@@ -4,6 +4,7 @@ using Content.Server.Popups;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
+using Content.Shared.Mobs.Systems;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Popups;
 using Content.Shared.Stunnable;
@@ -20,12 +21,15 @@ public sealed partial class KnightRighteousFurySystem : EntitySystem
     [Dependency] private DamageableSystem _damageable = default!;
     [Dependency] private MovementSpeedModifierSystem _speed = default!;
     [Dependency] private SharedStunSystem _stun = default!;
+    [Dependency] private MobStateSystem _mobState = default!;
 
     public override void Initialize()
     {
         base.Initialize();
         SubscribeLocalEvent<KnightRighteousFuryComponent, KnightRighteousFuryEvent>(OnFury);
-        SubscribeLocalEvent<KnightRighteousFuryComponent, DamageDealtEvent>(OnDamageDealt);
+        // DamageableSystem applies the damage in its own DamageDealtEvent handler; run after it so the
+        // thresholds see the total including this hit.
+        SubscribeLocalEvent<KnightRighteousFuryComponent, DamageDealtEvent>(OnDamageDealt, after: [typeof(DamageableSystem)]);
         SubscribeLocalEvent<KnightRighteousFuryComponent, RefreshMovementSpeedModifiersEvent>(OnRefreshSpeed);
         SubscribeLocalEvent<MeleeWeaponComponent, MeleeHitEvent>(OnMeleeHit);
     }
@@ -33,6 +37,13 @@ public sealed partial class KnightRighteousFurySystem : EntitySystem
     private void OnDamageDealt(Entity<KnightRighteousFuryComponent> ent, ref DamageDealtEvent args)
     {
         if (ent.Comp.FuryActive || ent.Comp.BerserkActive)
+            return;
+
+        // Healing raises the same event; a knight in crit or dead can't rage.
+        if (!args.Damage.AnyPositive() || !_mobState.IsAlive(ent))
+            return;
+
+        if (_timing.CurTime < ent.Comp.NextAutoTrigger)
             return;
 
         if (!TryComp<DamageableComponent>(ent, out _))
@@ -105,6 +116,7 @@ public sealed partial class KnightRighteousFurySystem : EntitySystem
         comp.FuryActive = true;
         comp.BerserkActive = false;
         comp.FuryEndTime = _timing.CurTime + TimeSpan.FromSeconds(comp.FuryDuration);
+        comp.NextAutoTrigger = comp.FuryEndTime + TimeSpan.FromSeconds(comp.AutoTriggerCooldown);
         Dirty(uid, comp);
 
         _speed.RefreshMovementSpeedModifiers(uid);
@@ -117,6 +129,7 @@ public sealed partial class KnightRighteousFurySystem : EntitySystem
         comp.FuryActive = false;
         comp.BerserkActive = true;
         comp.FuryEndTime = _timing.CurTime + TimeSpan.FromSeconds(comp.FuryDuration);
+        comp.NextAutoTrigger = comp.FuryEndTime + TimeSpan.FromSeconds(comp.AutoTriggerCooldown);
         Dirty(uid, comp);
 
         _speed.RefreshMovementSpeedModifiers(uid);
